@@ -57,3 +57,19 @@ title = "Details Include Test"
 <div id="inc_quote_2" class="js_include" url="../../test_data/details_sample.md" newLevelForH1="4" includeTitle="false" detailsPattern="Detail Alpha" quote="2"> </div>
 
 <div id="inc_quote_collapsed" class="js_include collapsed" url="../../test_data/details_sample.md" newLevelForH1="4" title="Quoted Collapsed" detailsPattern="Detail Alpha" quote="1"> </div>
+
+## Recursive filters across nested js_include (mixed direct + nested VP/ST)
+
+<div id="inc_rec_vp" class="js_include" url="../../test_data/rec_ayushya_parent.md" newLevelForH1="4" includeTitle="false" detailsPattern="^विश्वास-प्रस्तुतिः.*"> </div>
+
+## Recursive stacked detailsPattern (outer ०१ on top of inner ^विश्वास-प्रस्तुतिः.*)
+
+<div id="inc_rec_stacked" class="js_include" url="../../test_data/rec_mid_vp_only.md" newLevelForH1="4" includeTitle="false" detailsPattern="०१"> </div>
+
+## Recursive stacked detailContentPattern (outer REC_MARKER on top of inner ^विश्वास-प्रस्तुतिः.*)
+
+<div id="inc_rec_stacked_content" class="js_include" url="../../test_data/rec_mid_vp_only.md" newLevelForH1="4" includeTitle="false" detailContentPattern="REC_MARKER"> </div>
+
+## Recursive non-intersecting stacked filters (outer ^विश्वास-प्रस्तुतिः.* on top of inner ^सर्वाष् टीकाः.*)
+
+<div id="inc_rec_stacked_empty" class="js_include" url="../../test_data/rec_mid_st_only.md" newLevelForH1="4" includeTitle="false" detailsPattern="^विश्वास-प्रस्तुतिः.*"> </div>

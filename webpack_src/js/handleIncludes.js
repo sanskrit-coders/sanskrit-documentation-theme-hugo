@@ -117,7 +117,45 @@ function compileOptionalPattern(pattern, attrName) {
   }
 }
 
-function collectMatchingDetails(parentEl, detailsRe, useSummaryPath, contentRe, summaryPrefix, out) {
+function parseInheritedFilters(jsInclude) {
+  const raw = jsInclude.getAttribute("data-inherited-filters");
+  if (!raw) {
+    return [];
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    console.error("Invalid data-inherited-filters JSON:", raw, e);
+    return [];
+  }
+}
+
+function appendInheritedFilter(includeEl, filterSpec) {
+  const existing = parseInheritedFilters(includeEl);
+  existing.push({
+    detailsPattern: filterSpec.detailsPattern || ".*",
+    detailContentPattern: filterSpec.detailContentPattern || ".*",
+    summaryPrefix: filterSpec.summaryPrefix || "",
+  });
+  includeEl.setAttribute("data-inherited-filters", JSON.stringify(existing));
+}
+
+function getExplicitIncludeTitle(includeEl) {
+  const incTitleAttr = includeEl.getAttribute("includeTitle");
+  if (incTitleAttr !== null && incTitleAttr.trim().toLowerCase() === "false") {
+    return "";
+  }
+  return (includeEl.getAttribute("title") || "").trim();
+}
+
+function getHtmlTextContent(html) {
+  const tempDoc = document.implementation.createHTMLDocument("virtual");
+  tempDoc.body.innerHTML = html;
+  return (tempDoc.body.textContent || "").trim();
+}
+
+function collectMatchingDetails(parentEl, detailsRe, useSummaryPath, contentRe, summaryPrefix, filterSpec, insideRejectedDetails, out) {
   for (const child of parentEl.children) {
     if (child.tagName === "DETAILS") {
       const summaryText = getDetailsSummaryText(child);
@@ -129,15 +167,34 @@ function collectMatchingDetails(parentEl, detailsRe, useSummaryPath, contentRe, 
       if (summaryMatches && contentMatches) {
         out.push(child.outerHTML);
       } else {
-        collectMatchingDetails(child, detailsRe, useSummaryPath, contentRe, summaryPath, out);
+        collectMatchingDetails(child, detailsRe, useSummaryPath, contentRe, summaryPath, filterSpec, true, out);
       }
+    } else if (child.classList && child.classList.contains("js_include")) {
+      const incTitle = getExplicitIncludeTitle(child);
+      if (insideRejectedDetails) {
+        if (!detailsRe || !incTitle) {
+          continue;
+        }
+        const incPath = summaryPrefix ? `${summaryPrefix}/${incTitle}` : incTitle;
+        if (!detailsRe.test(incTitle) && !(useSummaryPath && detailsRe.test(incPath))) {
+          continue;
+        }
+      }
+      const clone = child.cloneNode(false);
+      clone.setAttribute("unfilled", "");
+      appendInheritedFilter(clone, {
+        detailsPattern: filterSpec.detailsPattern,
+        detailContentPattern: filterSpec.detailContentPattern,
+        summaryPrefix,
+      });
+      out.push(clone.outerHTML);
     } else if (child.tagName !== "SUMMARY") {
-      collectMatchingDetails(child, detailsRe, useSummaryPath, contentRe, summaryPrefix, out);
+      collectMatchingDetails(child, detailsRe, useSummaryPath, contentRe, summaryPrefix, filterSpec, insideRejectedDetails, out);
     }
   }
 }
 
-export function filterDetailsByPattern(html, detailsPattern, detailContentPattern = ".*") {
+export function filterDetailsByPattern(html, detailsPattern, detailContentPattern = ".*", summaryPrefix = "") {
   let detailsRe, contentRe;
   try {
     detailsRe = compileOptionalPattern(detailsPattern, "detailsPattern");
@@ -152,7 +209,11 @@ export function filterDetailsByPattern(html, detailsPattern, detailContentPatter
   const tempDoc = document.implementation.createHTMLDocument("virtual");
   tempDoc.body.innerHTML = html;
   const matched = [];
-  collectMatchingDetails(tempDoc.body, detailsRe, useSummaryPath, contentRe, "", matched);
+  const filterSpec = {
+    detailsPattern: detailsPattern || ".*",
+    detailContentPattern: detailContentPattern || ".*",
+  };
+  collectMatchingDetails(tempDoc.body, detailsRe, useSummaryPath, contentRe, summaryPrefix || "", filterSpec, false, matched);
   return matched.join("\n\n");
 }
 
@@ -324,6 +385,55 @@ async function processAjaxResponseHtml(responseHtml, jsInclude) {
   let detailContentPattern = jsInclude.getAttribute("detailContentPattern") || ".*";
   contentInnerHtml = filterDetailsByPattern(contentInnerHtml, detailsPattern, detailContentPattern);
 
+  const inheritedFilters = parseInheritedFilters(jsInclude);
+  const ownTitle = (addTitle && addTitle != "false") ? (title || "").trim() : "";
+  let suppressWrapper = false;
+  for (const flt of inheritedFilters) {
+    if (!contentInnerHtml.trim()) {
+      suppressWrapper = true;
+      break;
+    }
+    const fDp = flt.detailsPattern || ".*";
+    const fDcp = flt.detailContentPattern || ".*";
+    const fPrefix = flt.summaryPrefix || "";
+    let fDetailsRe, fContentRe;
+    try {
+      fDetailsRe = compileOptionalPattern(fDp, "detailsPattern");
+      fContentRe = compileOptionalPattern(fDcp, "detailContentPattern");
+    } catch (e) {
+      continue;
+    }
+    if (!fDetailsRe && !fContentRe) {
+      continue;
+    }
+    const fUseSummaryPath = Boolean(fDp && fDp.includes("/"));
+    const ownPath = fPrefix ? (ownTitle ? `${fPrefix}/${ownTitle}` : fPrefix) : ownTitle;
+    const titleMatches = Boolean(
+      !suppressWrapper && ownTitle && (
+        !fDetailsRe || fDetailsRe.test(ownTitle) || (fUseSummaryPath && fDetailsRe.test(ownPath))
+      )
+    );
+    const contentMatches = titleMatches && (!fContentRe || fContentRe.test(getHtmlTextContent(contentInnerHtml)));
+    if (titleMatches && contentMatches) {
+      continue;
+    }
+    const nextPrefix = (!suppressWrapper && ownTitle) ? ownPath : fPrefix;
+    suppressWrapper = true;
+    contentInnerHtml = filterDetailsByPattern(contentInnerHtml, fDp, fDcp, nextPrefix);
+  }
+
+  if (inheritedFilters.length > 0 && suppressWrapper) {
+    if (!contentInnerHtml.trim()) {
+      return "";
+    }
+    contentHtml = contentInnerHtml;
+    const quoteLevel = parseQuoteLevel(jsInclude);
+    if (quoteLevel > 0) {
+      contentHtml = wrapBlockquoteHtml(contentHtml, quoteLevel);
+    }
+    return relativizeHtml(includedPageRelativeUrl, contentHtml, includedPageNewLevelForH1);
+  }
+
   // Setup edit link
   var editLinkElement = virtualDocument.querySelector("#editLink");
   var editLinkHtml = "";
@@ -401,6 +511,9 @@ async function fillJsInclude(jsInclude) {
 
   return getAjaxResponsePromise.then(processingFn).then(async function (contentElement) {
     jsInclude.innerHTML = contentElement;
+    if (!contentElement.trim() && jsInclude.hasAttribute("data-inherited-filters")) {
+      jsInclude.hidden = true;
+    }
     await uiLib.prepareContentWithoutIncludes(jsInclude);
     // Second level includes will be handled by another handleIncludes() call. So, we don't worry about them here, beyond marking them unfilled.
     let secondLevelIncludes = [...jsInclude.getElementsByClassName('js_include')]

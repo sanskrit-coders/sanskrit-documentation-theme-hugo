@@ -288,7 +288,7 @@ def run_fixture_functional_tests(playwright, base_url):
     # 4b. detailsPattern, detailContentPattern, fieldNames, metadataDetailName="false", and 2nd-order include ordering
     page.goto(f"{base_url}section_a/details_include_page/", wait_until="networkidle")
     page.wait_for_function(
-        "() => document.querySelectorAll('.js_include').length === 15 && document.querySelectorAll('.js_include[unfilled]').length === 0"
+        "() => document.querySelectorAll('.js_include').length === 25 && document.querySelectorAll('.js_include[unfilled]').length === 0"
     )
     def_txt = page.locator("#inc_default").text_content()
     assert "Bare intro paragraph outside details." in def_txt
@@ -339,7 +339,7 @@ def run_fixture_functional_tests(playwright, base_url):
     )
 
     path_match_txt = page.locator("#inc_path_match").text_content()
-    assert page.locator("#inc_path_match > details").count() == 1
+    assert page.locator("#inc_path_match details").count() == 1
     assert "गङ्गानथ-मूलानुवादः" in path_match_txt
     assert "Defiling a maiden, selling a tank." in path_match_txt
     assert "सर्वाष् टीकाः" not in path_match_txt
@@ -351,7 +351,24 @@ def run_fixture_functional_tests(playwright, base_url):
     assert "Alpha body content." in page.locator("#inc_quote_2 > blockquote > blockquote").text_content()
     assert page.locator("#inc_quote_collapsed > blockquote > details").count() == 1
     assert "Quoted Collapsed" in page.locator("#inc_quote_collapsed > blockquote > details").text_content()
-    print("[PASS] js_include detailsPattern, detailContentPattern, quote, fieldNames, metadataDetailName, and pre-2nd-order filtering")
+
+    rec_vp_txt = page.locator("#inc_rec_vp").text_content()
+    assert "यो᳓ ब्रह्मा᳓" in rec_vp_txt
+    assert "वि᳓ष्णो त्व᳓न् नो अ᳓न्तमः" in rec_vp_txt
+    assert "गङ्गानथ" not in rec_vp_txt and "मेधातिथिः" not in rec_vp_txt and "सर्वाष् टीकाः" not in rec_vp_txt
+
+    rec_stacked_txt = page.locator("#inc_rec_stacked").text_content()
+    assert "अ᳓ग्निम् ईळे" in rec_stacked_txt
+    assert "वा᳓यवा᳓ याहि" not in rec_stacked_txt and "सायणः" not in rec_stacked_txt
+
+    rec_stacked_content_txt = page.locator("#inc_rec_stacked_content").text_content()
+    assert "वा᳓यवा᳓ याहि REC_MARKER" in rec_stacked_content_txt
+    assert "अ᳓ग्निम् ईळे" not in rec_stacked_content_txt and "सायणः" not in rec_stacked_content_txt
+
+    assert page.locator("#inc_rec_stacked_empty details").count() == 0
+    assert "सायणः" not in page.locator("#inc_rec_stacked_empty").text_content()
+    assert "अ᳓ग्निम्" not in page.locator("#inc_rec_stacked_empty").text_content()
+    print("[PASS] js_include detailsPattern, detailContentPattern, quote, fieldNames, metadataDetailName, and recursive nested filtering")
 
     # 5. MathJax page (including custom \set, \union, \seq macros)
     page.goto(f"{base_url}section_a/math_page/", wait_until="networkidle")
