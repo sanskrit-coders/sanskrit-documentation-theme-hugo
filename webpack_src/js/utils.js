@@ -108,11 +108,22 @@ export function getAjaxResponsePromise(url) {
 
 export async function fetchText(url) {
   if (typeof location !== "undefined" && location.protocol === "file:") {
+    if (url.endsWith(".gz")) {
+      throw new Error('Gzipped sources are not supported over file:// : ' + url);
+    }
     return getAjaxResponsePromise(url);
   }
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error('Network response was not ok');
+  }
+  if (url.endsWith(".gz")) {
+    if (typeof DecompressionStream === "undefined") {
+      throw new Error('This browser lacks DecompressionStream (gzip) support.');
+    }
+    const buf = await response.arrayBuffer();
+    const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return await new Response(stream).text();
   }
   return response.text();
 }

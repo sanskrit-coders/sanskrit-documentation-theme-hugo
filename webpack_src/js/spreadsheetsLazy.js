@@ -5,25 +5,69 @@ import * as utils from "./utils";
 const json5 = require('json5');
 const toml = require('toml');
 
+function splitTsvLine(line, separatorStr) {
+    const out = [];
+    let cur = "";
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQuotes) {
+            if (ch === '"') {
+                if (line[i + 1] === '"') { cur += '"'; i++; }
+                else { inQuotes = false; }
+            } else {
+                cur += ch;
+            }
+        } else if (ch === '"') {
+            inQuotes = true;
+        } else if (ch === separatorStr) {
+            out.push(cur);
+            cur = "";
+        } else {
+            cur += ch;
+        }
+    }
+    out.push(cur);
+    return out;
+}
+
 function fillTableFromJsObject(data, sheetEmbedTag) {
     console.debug(sheetEmbedTag);
     const tableData = [];             // The array to store JSON data.
     let columnWidths = [];
     let headers = [];
     let headerStr = sheetEmbedTag.getAttribute("headers") || "";
-    if (headerStr === "") {
+    if (headerStr !== "") {
+        headers = headerStr.split(",");
+    } else if (data.length > 0) {
         for (let key in data[0]) {
             headers.push(key);
-            columnWidths.push(20);
-        }
-    } else {
-        headers = headerStr.split(",");
-        for (let i = 0; i < headers.length; i++) {
-            columnWidths.push(20);
         }
     }
+    columnWidths = headers.map(() => 20);
     // Because toml parser makes a js object without hasOwnProperty() method as required by handsontable, we do the below.
     data = JSON.parse(JSON.stringify(data));
+    // Optional per-column hyperlinks: link-columns="gregorian,julian"
+    // with link-template="../year-details/?city=X&system=Y&date={value}".
+    const linkCols = new Set(
+        (sheetEmbedTag.getAttribute("link-columns") || "").split(",").map((s) => s.trim()).filter(Boolean));
+    const linkTemplate = sheetEmbedTag.getAttribute("link-template") || "";
+    function linkRenderer(instance, td, row, col, prop, value, cellProperties) {
+        td.innerHTML = "";
+        const a = document.createElement("a");
+        a.href = linkTemplate.split("{value}").join(encodeURIComponent(value == null ? "" : value));
+        a.textContent = value == null ? "" : value;
+        td.appendChild(a);
+        return td;
+    }
+    const hasObjects = data.length > 0 && !Array.isArray(data[0]);
+    const columns = headers.map((h, idx) => {
+        const col = { data: hasObjects ? h : idx };
+        if (linkTemplate && (linkCols.has(h) || linkCols.has(String(idx)))) {
+            col.renderer = linkRenderer;
+        }
+        return col;
+    });
     data.forEach(function (item) {
         tableData.push(item);
         const itemKeys = Object.keys(item);
@@ -49,6 +93,7 @@ function fillTableFromJsObject(data, sheetEmbedTag) {
         data: tableData,
         rowHeaders: true,
         colHeaders: headers,
+        columns: columns,
         colWidths: columnWidths,
         stretchH: 'all',
         height: height,
@@ -117,12 +162,18 @@ async function fillTsvTable(sheetEmbedTag) {
 
         if (data.length > 0) {
             const lines = data.split("\n");
-            const tableData = []; // The array to store parsed data.
+            const header = splitTsvLine(lines[0], separatorStr);
+            const tableData = []; // The array of parsed-data objects keyed by header.
 
-            lines.forEach(line => {
-                const values = line.split(separatorStr);
-                tableData.push(values);
-            });
+            for (let i = 1; i < lines.length; i++) {
+                if (lines[i].trim() === "") continue;
+                const values = splitTsvLine(lines[i], separatorStr);
+                const item = {};
+                for (let k = 0; k < header.length; k++) {
+                    item[header[k]] = k < values.length ? values[k] : "";
+                }
+                tableData.push(item);
+            }
 
             fillTableFromJsObject(tableData, sheetEmbedTag);
         }
@@ -133,13 +184,14 @@ async function fillTsvTable(sheetEmbedTag) {
 
 async function fillTable(sheetEmbedTag) {
     let srcUrl = sheetEmbedTag.getAttribute("src");
-    if (srcUrl.endsWith("json")) {
+    const base = srcUrl.endsWith(".gz") ? srcUrl.slice(0, -3) : srcUrl;
+    if (base.endsWith("json")) {
         await fillJsonTable(sheetEmbedTag);
-    } else if (srcUrl.endsWith("tsv") || srcUrl.endsWith("csv")) {
+    } else if (base.endsWith("tsv") || base.endsWith("csv")) {
         await fillTsvTable(sheetEmbedTag);
-    } else if (srcUrl.endsWith("json5")) {
+    } else if (base.endsWith("json5")) {
         await fillJson5Table(sheetEmbedTag);
-    } else if (srcUrl.endsWith("toml")) {
+    } else if (base.endsWith("toml")) {
         await fillTomlTable(sheetEmbedTag);
     } else {
         console.error("Don't know how to deal with this file type: " + srcUrl);

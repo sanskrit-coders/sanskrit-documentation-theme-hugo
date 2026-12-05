@@ -554,5 +554,6 @@ export default {
         deleteParamsAndGo: query.deleteParamsAndGo,
         setParamsAndGo: query.setParamsAndGo,
         getParam: query.getParam,
-    }
+    },
+    spreadsheets: spreadsheets,
 }
