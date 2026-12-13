@@ -5,6 +5,13 @@ main {
   column-rule: 1px solid black;
 }
 
+/* .row here is never inside a .container, so Bootstrap's -15px side
+   margins overflow the viewport and cause horizontal scrolling. */
+.row {
+  margin-left: 0;
+  margin-right: 0;
+}
+
 h1:after {
   content: "①";
 }
