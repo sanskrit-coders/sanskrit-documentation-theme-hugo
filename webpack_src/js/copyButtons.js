@@ -56,22 +56,34 @@ function addWrapButton(copyableDiv, wrapper) {
 
 async function copyCodeToClipboard(button, copyableDiv) {
     const codeToCopy = copyableDiv.textContent;
+    let copied = false;
     try {
-        const result = await navigator.permissions.query({ name: "clipboard-write" });
-        if (result.state == "granted" || result.state == "prompt") {
-            console.debug("Copying using Clipboard API");
+        if (navigator.permissions && typeof navigator.permissions.query === "function") {
+            const result = await navigator.permissions.query({ name: "clipboard-write" });
+            if (result.state == "granted" || result.state == "prompt") {
+                console.debug("Copying using Clipboard API");
+                await navigator.clipboard.writeText(codeToCopy);
+                copied = true;
+                console.debug("Copied using Clipboard API");
+            } else {
+                console.debug("Clipboard API permission not granted, falling back to execCommand");
+                copied = copyCodeBlockExecCommand(codeToCopy, copyableDiv);
+            }
+        } else if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
             await navigator.clipboard.writeText(codeToCopy);
-            console.debug("Copied using Clipboard API");
+            copied = true;
         } else {
-            console.debug("Clipboard API permission not granted, falling back to execCommand");
-            copyCodeBlockExecCommand(codeToCopy, copyableDiv);
+            copied = copyCodeBlockExecCommand(codeToCopy, copyableDiv);
         }
     } catch (err) {
         console.error("Error using Clipboard API:", err);
         console.debug("Falling back to execCommand due to error in Clipboard API");
-        copyCodeBlockExecCommand(codeToCopy, copyableDiv);
-    } finally {
+        copied = copyCodeBlockExecCommand(codeToCopy, copyableDiv);
+    }
+    if (copied) {
         codeWasCopied(button);
+    } else {
+        codeCopyFailed(button);
     }
 }
 
@@ -118,6 +130,7 @@ function copyCodeBlockExecCommand(codeToCopy, copyableDiv) {
             copyableDiv.removeChild(textArea);
         }
     }
+    return success;
 }
 
 function codeWasCopied(button) {
@@ -126,4 +139,12 @@ function codeWasCopied(button) {
     setTimeout(function () {
         button.textContent = "Copy";
     }, 2000);
+}
+
+function codeCopyFailed(button) {
+    button.blur();
+    button.textContent = "Copy failed";
+    setTimeout(function () {
+        button.textContent = "Copy";
+    }, 2500);
 }
