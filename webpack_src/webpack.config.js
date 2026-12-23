@@ -1,4 +1,5 @@
 const path = require('path');
+const webpack = require('webpack');
 const MiniCssExtractPlugin = require("mini-css-extract-plugin");
 const CssMinimizerPlugin = require("css-minimizer-webpack-plugin");
 
@@ -25,6 +26,11 @@ module.exports = (env) => ({
         new MiniCssExtractPlugin({
             filename: "[name].css",
             chunkFilename: "[name].css",
+        }),
+        // ninada optionally references Node builtins and optional peer packages (webml-kit,
+        // onnxruntime-node); we pass onnxruntime-web explicitly in textToSpeech.js.
+        new webpack.IgnorePlugin({
+            resourceRegExp: /^(node:fs\/promises|node:path|onnxruntime-node|onnxruntime-web|webml-kit)$/,
         }),
     ],
     module: {

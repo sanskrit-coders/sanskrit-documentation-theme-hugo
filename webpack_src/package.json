@@ -19,6 +19,7 @@
     "handsontable": "^7.4.2",
     "js-yaml": "^4.1.0",
     "json5": "^2.2.3",
+    "ninada": "^5.1.2",
     "seedrandom": "^3.0.5",
     "showdown": "^1.9.1",
     "showdown-ghost-footnotes": "^0.0.6",

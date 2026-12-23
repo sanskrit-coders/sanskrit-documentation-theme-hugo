@@ -128,6 +128,13 @@
           <div class="dropdown-menu" aria-labelledby="dropdownMenuButton">
           <a id="speakerButton" class="btn btn-outline-secondary btn-sm" onclick="module_uiLib.default.content.handleSpeakToggle()">⏯</a>
           <button id="speakerPauseButton" class="btn btn-outline-secondary btn-sm" onclick="module_uiLib.default.content.handlePauseToggle()">⏸</button>
+          <select id="ttsEngineSelect" class="form-control form-control-sm d-inline-block w-auto ml-1" title="TTS Engine">
+            <option value="suvaak">Suvaak (Vedic svaras)</option>
+            <option value="ninada-mobile">Ninada Mobile (22 MB)</option>
+            <option value="ninada-studio">Ninada Studio (28 MB)</option>
+            <option value="WebSynth">Browser</option>
+          </select>
+          <span id="ttsStatus" class="small text-muted ml-2"></span>
             <div id="audioOptionsDiv" class="row justify-content-center" >
               <div>
                 <p class="lead">Vol</p>
