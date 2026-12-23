@@ -183,9 +183,33 @@ export async function setupWebSynth() {
   }
 }
 
-async function setupNinada(engineId) {
+const SCRIPT_TO_NINADA = {
+  kannada: {lang: "kn", target: "kannada"},
+  tamil: {lang: "ta", target: "tamil"},
+  tamil_superscripted: {lang: "ta", target: "tamil"},
+  telugu: {lang: "te", target: "telugu"},
+  malayalam: {lang: "ml", target: "malayalam"},
+  gujarati: {lang: "gu", target: "gujarati"},
+  bengali: {lang: "bn", target: "bengali"},
+  assamese: {lang: "bn", target: "bengali"},
+  oriya: {lang: "or", target: "oriya"},
+  gurmukhi: {lang: "pa", target: "gurmukhi"},
+};
+
+function resolveNinadaTarget() {
+  const explicit = (pageVars.pageParams && pageVars.pageParams.tts_lang) || "";
+  if (explicit && typeof explicit === "string") {
+    const lc = explicit.trim().toLowerCase();
+    const hit = Object.values(SCRIPT_TO_NINADA).find(x => x.lang === lc);
+    if (hit) return hit;
+    return {lang: lc, target: "devanagari"};
+  }
+  const src = (pageVars.unicodeScript || "devanagari").toLowerCase();
+  return SCRIPT_TO_NINADA[src] || {lang: "sa", target: "devanagari"};
+}
+
+async function setupNinada(engineId, lang = "sa") {
   const tierDir = engineId === "ninada-studio" ? "onnx" : "onnx_mobile";
-  const lang = "sa";
   const cacheKey = `${tierDir}:${lang}`;
   if (!ninadaAudioCtx) {
     ninadaAudioCtx = new AudioContext({sampleRate: 24000, latencyHint: "playback"});
@@ -196,7 +220,7 @@ async function setupNinada(engineId) {
   if (ninadaVoices.has(cacheKey)) {
     return ninadaVoices.get(cacheKey);
   }
-  setTtsStatus(`Loading ${engineId}...`);
+  setTtsStatus(`Loading ${engineId} (${lang})...`);
   const [{default: ninada}, ortMod] = await Promise.all([
     import(/* webpackChunkName: "ninada" */ "ninada"),
     import(/* webpackIgnore: true */ ORT_CDN_MJS),
@@ -228,7 +252,7 @@ export async function setup(ttsEngine) {
       break;
     case "ninada-mobile":
     case "ninada-studio":
-      await setupNinada(ttsEngine);
+      await setupNinada(ttsEngine, resolveNinadaTarget().lang);
       break;
   }
 }
@@ -358,8 +382,8 @@ function isReadableTextNode(textNode) {
   return true;
 }
 
-async function speakNinadaStream(engineId, text) {
-  const voice = await setupNinada(engineId);
+async function speakNinadaStream(engineId, text, lang = "sa") {
+  const voice = await setupNinada(engineId, lang);
   if (!ttsOn) return;
   const cleanText = text.replace(VEDIC_SVARA_STRIP_RE, "").trim();
   if (!cleanText) {
@@ -374,13 +398,13 @@ async function speakNinadaStream(engineId, text) {
   let lastSource = null;
 
   for await (const chunk of voice.stream(cleanText, {
-    lang: "sa",
+    lang,
     rate: rate,
     signal: ninadaAbort.signal,
   })) {
     if (!ttsOn || ninadaAbort.signal.aborted) break;
     setSpeakerLoading(false);
-    setTtsStatus(chunk.tier === "neural_onnx" ? `${engineId} (neural)` : `${engineId} (klatt)`);
+    setTtsStatus(chunk.tier === "neural_onnx" ? `${engineId} (${lang}, neural)` : `${engineId} (${lang}, klatt)`);
     const pcm = chunk.pcm;
     if (!pcm || !pcm.length) continue;
     const sr = chunk.sampleRate || srDefault;
@@ -411,6 +435,8 @@ async function speakNinadaStream(engineId, text) {
 export async function startSpeech(ttsEngine) {
   setSpeakerState(true);
   setSpeakerLoading(true);
+  const isNinada = ttsEngine === "ninada-mobile" || ttsEngine === "ninada-studio";
+  const ninadaTarget = isNinada ? resolveNinadaTarget() : {lang: "sa", target: "devanagari"};
   const [, sanscriptMod] = await Promise.all([
     setup(ttsEngine),
     import(/* webpackChunkName: "sanscript" */ "@indic-transliteration/sanscript"),
@@ -422,6 +448,7 @@ export async function startSpeech(ttsEngine) {
     return;
   }
   let transliterationSource = pageVars.unicodeScript || "devanagari";
+  let transliterationTarget = ninadaTarget.target;
   var textNodes = utils.textNodesUnder(document.getElementsByTagName("main")[0]);
   let transliteratedText = "";
   textNodes.forEach(function (textNode) {
@@ -429,10 +456,13 @@ export async function startSpeech(ttsEngine) {
     if (!isReadableTextNode(textNode)) return;
     let text = textNode.textContent.trim();
     if (text != "") {
-      transliteratedText += " " + Sanscript.t(text, transliterationSource, "devanagari");
+      let chunk = transliterationSource === transliterationTarget
+        ? text
+        : Sanscript.t(text, transliterationSource, transliterationTarget);
+      transliteratedText += " " + chunk;
     }
   });
-  console.log("startSpeech", ttsEngine, transliteratedText.length + " chars");
+  console.log("startSpeech", ttsEngine, ninadaTarget.lang, transliteratedText.length + " chars");
   switch (ttsEngine) {
     case "WebSynth":
       setSpeakerLoading(false);
@@ -452,7 +482,7 @@ export async function startSpeech(ttsEngine) {
       break;
     case "ninada-mobile":
     case "ninada-studio":
-      await speakNinadaStream(ttsEngine, transliteratedText);
+      await speakNinadaStream(ttsEngine, transliteratedText, ninadaTarget.lang);
       break;
   }
 }
