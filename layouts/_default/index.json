@@ -12,8 +12,8 @@
 {{- with .Params.lastmod -}}
 {{- $params = merge $params (dict "lastmod" .) -}}
 {{- end -}}
-{{- with .Params.practice_weight -}}
-{{- $params = merge $params (dict "practice_weight" .) -}}
+{{- if ne .Params.practice_weight nil -}}
+{{- $params = merge $params (dict "practice_weight" .Params.practice_weight) -}}
 {{- end -}}
 {{- $index = $index | append $params -}}
 {{- end -}}

@@ -389,10 +389,18 @@ def run_fixture_functional_tests(playwright, base_url):
     assert "TestRepo" in page.locator("#post_content").inner_text()
     print("[PASS] Inline script sync uiLib-bundle & replaceWithQueryParam")
 
-    # 8. Random redirect (module_dir_tree + module_uiLib)
+    # 8. Random redirect (module_dir_tree + module_uiLib) & practice_weight: 0 handling in index.json
+    index_entries = page.evaluate(f"() => fetch('{base_url}index.json').then(r => r.json())")
+    by_rel_url = {e["relUrl"]: e for e in index_entries}
+    assert by_rel_url["section_b/b_zero_weight/"].get("practice_weight") == 0, (
+        f"Expected practice_weight=0 in index.json, got {by_rel_url.get('section_b/b_zero_weight/')}"
+    )
+    assert "practice_weight" not in by_rel_url["section_b/b_one/"], (
+        f"Expected omitted practice_weight on b_one, got {by_rel_url.get('section_b/b_one/')}"
+    )
     page.goto(f"{base_url}section_a/random_redirect/", wait_until="networkidle")
     page.wait_for_url("**/section_b/b_one/**", timeout=10000)
-    print(f"[PASS] Random redirect (module_dir_tree + module_uiLib) -> {page.url}")
+    print(f"[PASS] Random redirect (module_dir_tree + module_uiLib, practice_weight=0 excluded) -> {page.url}")
 
     assert not errors, f"Browser errors observed: {errors}"
     print("[PASS] Zero console/page errors across all fixture checks")
