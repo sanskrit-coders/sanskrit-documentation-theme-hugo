@@ -229,15 +229,22 @@ function setPageNavigation() {
     let previousPage = dirTree.getPreviousPage(pageVars.pageUrlMinusBasePath);
     dirTree.setAnchor(document.getElementById("previousPage"), previousPage, "<");
     dirTree.setAnchor(document.getElementById("previousPageFoot"), previousPage, "<");
+    detailsFilter.syncNavLinksFilterParams();
 
     function goNext() {
-        console.log("Next triggered", nextPage[dirTree.pageRelUrlTreeMETAkey].absUrl);
-        redirectToPage(nextPage[dirTree.pageRelUrlTreeMETAkey].absUrl);
+        const target = nextPage && nextPage[dirTree.pageRelUrlTreeMETAkey];
+        if (!target || !target.absUrl) return;
+        const url = detailsFilter.syncFilterParamsToUrl(target.absUrl);
+        console.log("Next triggered", url);
+        redirectToPage(url);
     }
 
     function goPrevious() {
-        console.log("Previous triggered", previousPage);
-        redirectToPage(previousPage[dirTree.pageRelUrlTreeMETAkey].absUrl);
+        const target = previousPage && previousPage[dirTree.pageRelUrlTreeMETAkey];
+        if (!target || !target.absUrl) return;
+        const url = detailsFilter.syncFilterParamsToUrl(target.absUrl);
+        console.log("Previous triggered", url);
+        redirectToPage(url);
     }
 
     document.addEventListener("keydown", function (event) {

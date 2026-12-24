@@ -424,6 +424,28 @@ def run_fixture_functional_tests(playwright, base_url):
 
     # Open shared URL in a fresh page (plus transliterationTarget=iast)
     shared_filter_url = page.url
+    # Navigate to next page via #nextPage and back via #previousPageFoot -> choices remembered!
+    page.wait_for_function("() => document.getElementById('nextPage')?.getAttribute('href')?.includes('commentary_filter_page_2')")
+    page.locator("#nextPage").click()
+    page.wait_for_url("**/commentary_filter_page_2/**")
+    page.wait_for_selector("#details_filter_card")
+    assert "layer=Thibaut" in page.url and "expand=1" in page.url
+    assert page.locator("#details_filter_details").evaluate("el => el.open")
+    assert page.locator("#details_filter_expand").is_checked()
+    assert page.evaluate("""() => {
+        const visible = [...document.querySelectorAll('#post_content details:not(.headingDetail)')].filter(d => !d.hidden);
+        return visible.map(d => d.querySelector(':scope > summary')?.textContent.trim());
+    }""") == ['सर्वाष् टीकाः', 'अनुवादाः', 'Thibaut', 'श्रुत-प्रदीपिका - सत्सन्तान']
+
+    # Also test Ctrl+ArrowLeft (previous page shortcut) preserves choices
+    page.wait_for_function("() => document.getElementById('previousPageFoot')?.getAttribute('href')?.includes('commentary_filter_page/')")
+    assert "layer=Thibaut" in page.locator("#previousPageFoot").get_attribute("href")
+    page.keyboard.press("Control+ArrowLeft")
+    page.wait_for_url("**/section_a/commentary_filter_page/**")
+    page.wait_for_selector("#details_filter_card")
+    assert "layer=Thibaut" in page.url and "expand=1" in page.url
+    assert page.locator("#details_filter_expand").is_checked()
+
     page.goto(shared_filter_url + "&transliterationTarget=iast", wait_until="networkidle")
     page.wait_for_selector("#details_filter_card")
     page.wait_for_function("() => document.body.textContent.includes('śruta-pradīpikā')")
@@ -439,9 +461,12 @@ def run_fixture_functional_tests(playwright, base_url):
     assert page.locator('input[data-filter-leaves=\'["Thibaut"]\']').evaluate("el => el.closest('li').hidden") is True
     page.locator("#details_filter_search").fill("")
 
-    # Reset restores all items and clears filter URL params
+    # Reset restores all items and clears filter URL params (including nav links)
     page.locator("#details_filter_reset").click()
     assert "layer=" not in page.url and "hideLayer=" not in page.url and "expand=" not in page.url
+    page.wait_for_function("() => !document.getElementById('nextPage')?.getAttribute('href')?.includes('layer=')")
+    assert "layer=" not in (page.locator("#nextPage").get_attribute("href") or "")
+    assert "expand=" not in (page.locator("#nextPage").get_attribute("href") or "")
     assert page.locator("#details_filter_badge").text_content().strip() == "all (8)"
     assert page.evaluate("""() => {
         const hiddenCount = [...document.querySelectorAll('#post_content details:not(.headingDetail)')].filter(d => d.hidden).length;

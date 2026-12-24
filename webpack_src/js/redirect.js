@@ -28,7 +28,17 @@ export function redirectToPage(url, manualRedirectionDiv, dryRun, debugInfo="") 
         manualRedirectionDiv.innerHTML = `Redirecting <a href='${url}'>here</a>`;
     }
     if (url && !dryRun) {
-        window.location.assign(url + `?debugInfo=${debugInfo}`);
+        let target = url;
+        if (debugInfo) {
+            try {
+                const u = new URL(url, window.location.href);
+                u.searchParams.set("debugInfo", debugInfo);
+                target = u.href;
+            } catch (e) {
+                target = url + (url.includes("?") ? "&" : "?") + `debugInfo=${debugInfo}`;
+            }
+        }
+        window.location.assign(target);
     }
 }
 

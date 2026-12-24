@@ -4,6 +4,15 @@ export const HIDE_PARAM = "hideLayer";
 export const HIDE_LIST_PARAM = "hideLayers";
 export const EXPAND_PARAM = "expand";
 
+const ALL_FILTER_PARAMS = [
+  FILTER_PARAM,
+  FILTER_LIST_PARAM,
+  HIDE_PARAM,
+  HIDE_LIST_PARAM,
+  EXPAND_PARAM,
+];
+const NAV_LINK_IDS = ["nextPage", "nextPageFoot", "previousPage", "previousPageFoot"];
+
 const EXPAND_ORIG_ATTR = "data-sd-orig-open";
 const RAW_SUMMARY_KEY = "sdRawSummary";
 const RAW_TITLE_KEY = "sdRawTitle";
@@ -363,7 +372,23 @@ export function parseUrlFilterSpec(searchStr) {
   return { mode: "all", keys: new Set(), expand, hasUrlFilter: expand };
 }
 
+function matchesSpecKey(leafKey, leafDisplay, specKeys, leafKeySet) {
+  if (specKeys.has(leafKey) || (leafDisplay && specKeys.has(leafDisplay))) {
+    return true;
+  }
+  for (const sk of specKeys) {
+    if (!leafKeySet.has(sk) && (leafKey.startsWith(sk + " - ") || (leafDisplay && leafDisplay.startsWith(sk + " - ")))) {
+      return true;
+    }
+    if (sk.startsWith(leafKey + " - ") || (leafDisplay && sk.startsWith(leafDisplay + " - "))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function buildCheckedSetFromSpec(spec, leafKeys, leafDisplayMap) {
+  const leafKeySet = new Set(leafKeys);
   const displayToRaw = new Map();
   for (const [raw, disp] of leafDisplayMap.entries()) {
     if (!displayToRaw.has(disp)) {
@@ -381,13 +406,13 @@ function buildCheckedSetFromSpec(spec, leafKeys, leafDisplayMap) {
   const checked = new Set();
   if (spec.mode === "include") {
     for (const k of leafKeys) {
-      if (normalizedSpecKeys.has(k)) {
+      if (matchesSpecKey(k, leafDisplayMap.get(k), normalizedSpecKeys, leafKeySet)) {
         checked.add(k);
       }
     }
   } else if (spec.mode === "exclude") {
     for (const k of leafKeys) {
-      if (!normalizedSpecKeys.has(k)) {
+      if (!matchesSpecKey(k, leafDisplayMap.get(k), normalizedSpecKeys, leafKeySet)) {
         checked.add(k);
       }
     }
@@ -481,6 +506,42 @@ function syncUrlFromState(state) {
         errEl.hidden = false;
       }
     }
+  }
+  syncNavLinksFilterParams(url.search);
+}
+
+export function syncFilterParamsToUrl(targetUrl, searchStr) {
+  if (!targetUrl) return targetUrl;
+  const srcSearch = searchStr !== undefined
+    ? searchStr
+    : (typeof window !== "undefined" ? window.location.search : "");
+  try {
+    const base = typeof window !== "undefined" ? window.location.href : "http://localhost/";
+    const url = new URL(targetUrl, base);
+    const srcParams = new URLSearchParams(srcSearch || "");
+    for (const k of ALL_FILTER_PARAMS) {
+      url.searchParams.delete(k);
+      for (const v of srcParams.getAll(k)) {
+        url.searchParams.append(k, v);
+      }
+    }
+    return url.href;
+  } catch (e) {
+    return targetUrl;
+  }
+}
+
+export function syncNavLinksFilterParams(searchStr) {
+  if (typeof document === "undefined") return;
+  const srcSearch = searchStr !== undefined
+    ? searchStr
+    : (typeof window !== "undefined" ? window.location.search : "");
+  for (const id of NAV_LINK_IDS) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    const rawHref = el.getAttribute("href");
+    if (!rawHref) continue;
+    el.setAttribute("href", syncFilterParamsToUrl(rawHref, srcSearch));
   }
 }
 
@@ -850,5 +911,6 @@ export function initDetailsFilter() {
 
   applyFilterToDom(currentState);
   updateBadgeAndCheckboxes(currentState);
+  syncNavLinksFilterParams();
   initialized = true;
 }
