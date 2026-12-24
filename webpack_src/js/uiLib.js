@@ -24,6 +24,7 @@ import {redirectToPage, redirectToRandomPage} from "./redirect";
 import * as comments from "./comments";
 import * as textToSpeech from "./textToSpeech";
 import * as utils from "./utils";
+import * as detailsFilter from "./detailsFilter";
 
 let bootstrapLiteReady = false;
 let readyTasksStarted = false;
@@ -119,6 +120,7 @@ export async function prepareContentWithoutIncludes(node) {
     }
     // Only rewrite leaf blocks containing `+++` instead of rewriting document.body.innerHTML.
     comments.applyInlineComments(node);
+    detailsFilter.snapshotRawLabels(node);
     await transliteration.transliterate(node);
     audioEmbed.fillAudioEmbeds(node);
     videoEmbed.fillVideoEmbeds(node);
@@ -182,6 +184,7 @@ export function finalizePagePostInclusion() {
     setPrintColsFromQuery(document.body);
     updateToc();
     collapsibleSections();
+    detailsFilter.initDetailsFilter();
     copyButtons.copyablePres();
     ensureMathjaxLoadedIfNeeded();
     const sdThemeDoneEvent = new CustomEvent('sdThemeDone', {detail: {someData: 'example'}});

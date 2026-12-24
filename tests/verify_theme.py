@@ -268,6 +268,7 @@ def run_fixture_functional_tests(playwright, base_url):
     assert page.locator("details.headingDetail").count() > 0
     assert page.locator(".inline_comment").count() == 1
     assert "+++literal-code-marker+++" in page.locator("pre").inner_text()
+    assert page.locator("#details_filter_card").count() == 0, "Simple page should not show commentary filter card"
     print("[PASS] Warm Cache API index.json, active sidebar, TOC, collapsible sections, inline comments")
 
     page.goto(f"{base_url}section_a/article_one/?comment_style=hidden", wait_until="networkidle")
@@ -369,6 +370,84 @@ def run_fixture_functional_tests(playwright, base_url):
     assert "सायणः" not in page.locator("#inc_rec_stacked_empty").text_content()
     assert "अ᳓ग्निम्" not in page.locator("#inc_rec_stacked_empty").text_content()
     print("[PASS] js_include detailsPattern, detailContentPattern, quote, fieldNames, metadataDetailName, and recursive nested filtering")
+
+    # 4c. Collapsible commentary/translation checkbox filter UI & shareable URL params
+    page.goto(f"{base_url}section_a/commentary_filter_page/", wait_until="networkidle")
+    page.wait_for_selector("#details_filter_card")
+    assert not page.locator("#details_filter_details").evaluate("el => el.open")
+    assert page.locator("#details_filter_badge").text_content().strip() == "all (8)"
+
+    page.locator("#details_filter_summary").click()
+    assert page.locator("#details_filter_details").evaluate("el => el.open")
+    # Prefix collapsing should merge 'श्रुत-प्रदीपिका - ...' and 'श्रुत-प्रदीपिका' into 1 checkbox, and 'विश्वास-प्रस्तुतिः - ...' into 1
+    assert page.locator('input[data-filter-leaves=\'["श्रुत-प्रदीपिका"]\']').count() == 1
+    assert page.locator('input[data-filter-leaves=\'["श्रुत-प्रकाशिका"]\']').count() == 1
+    assert page.locator('input[data-filter-leaves=\'["विश्वास-प्रस्तुतिः"]\']').count() == 1
+
+    # Uncheck one item -> concise hideLayer URL param
+    page.locator('input[data-filter-leaves=\'["ललित-कृष्णः"]\']').uncheck()
+    assert "hideLayer=" in page.url
+    assert page.locator("details:not(.headingDetail):not(#details_filter_details) > summary:has-text('ललित-कृष्णः')").first.evaluate(
+        "el => el.parentElement.hidden"
+    ) is True
+
+    # Click 'only' on Thibaut -> hides others, keeps wrappers visible, sets ?layer=Thibaut
+    page.locator('[data-filter-only=\'["Thibaut"]\']').click()
+    assert "layer=Thibaut" in page.url and "hideLayer=" not in page.url
+    assert page.locator("#details_filter_badge").text_content().strip() == "1/8 shown"
+    assert page.evaluate("""() => {
+        const visible = [...document.querySelectorAll('#post_content details:not(.headingDetail)')].filter(d => !d.hidden);
+        return visible.map(d => d.querySelector(':scope > summary')?.textContent.trim());
+    }""") == ['सर्वाष् टीकाः', 'अनुवादाः', 'Thibaut', 'सर्वाष् टीकाः', 'अनुवादाः', 'Thibaut']
+
+    # Uncheck Thibaut -> empty wrappers अनुवादाः and सर्वाष् टीकाः hide too
+    page.locator('input[data-filter-leaves=\'["Thibaut"]\']').uncheck()
+    assert page.evaluate("""() => {
+        return [...document.querySelectorAll('#post_content details:not(.headingDetail)')].filter(d => !d.hidden).length;
+    }""") == 0
+
+    # Add श्रुत-प्रदीपिका + Thibaut + Expand shown -> URL has expand=1 and matching details open
+    page.locator('input[data-filter-leaves=\'["Thibaut"]\']').check()
+    page.locator('input[data-filter-leaves=\'["श्रुत-प्रदीपिका"]\']').check()
+    page.locator("#details_filter_expand").check()
+    assert "expand=1" in page.url
+    assert page.evaluate("""() => {
+        const visible = [...document.querySelectorAll('#post_content details:not(.headingDetail)')].filter(d => !d.hidden);
+        return visible.length > 0 && visible.every(d => d.open);
+    }""")
+
+    # Search input inside filter tree
+    page.locator("#details_filter_search").fill("श्रुत")
+    assert page.locator('input[data-filter-leaves=\'["श्रुत-प्रदीपिका"]\']').evaluate("el => el.closest('li').hidden") is False
+    assert page.locator('input[data-filter-leaves=\'["Thibaut"]\']').evaluate("el => el.closest('li').hidden") is True
+    page.locator("#details_filter_search").fill("")
+
+    # Open shared URL in a fresh page (plus transliterationTarget=iast)
+    shared_filter_url = page.url
+    page.goto(shared_filter_url + "&transliterationTarget=iast", wait_until="networkidle")
+    page.wait_for_selector("#details_filter_card")
+    page.wait_for_function("() => document.body.textContent.includes('śruta-pradīpikā')")
+    assert page.locator("#details_filter_details").evaluate("el => el.open")
+    assert page.locator("#details_filter_expand").is_checked()
+    assert page.evaluate("""() => {
+        const visible = [...document.querySelectorAll('#post_content details:not(.headingDetail)')].filter(d => !d.hidden);
+        return visible.length === 9 && visible.every(d => d.open);
+    }""")
+    # Diacritic-insensitive search under IAST transliteration
+    page.locator("#details_filter_search").fill("sruta")
+    assert page.locator('input[data-filter-leaves=\'["श्रुत-प्रदीपिका"]\']').evaluate("el => el.closest('li').hidden") is False
+    assert page.locator('input[data-filter-leaves=\'["Thibaut"]\']').evaluate("el => el.closest('li').hidden") is True
+    page.locator("#details_filter_search").fill("")
+
+    # Reset restores all items and clears filter URL params
+    page.locator("#details_filter_reset").click()
+    assert "layer=" not in page.url and "hideLayer=" not in page.url and "expand=" not in page.url
+    assert page.locator("#details_filter_badge").text_content().strip() == "all (8)"
+    assert page.evaluate("""() => {
+        const hiddenCount = [...document.querySelectorAll('#post_content details:not(.headingDetail)')].filter(d => d.hidden).length;
+        return hiddenCount === 0;
+    }""")
+    print("[PASS] Collapsible commentary/translation checkbox filter UI & shareable URL params")
 
     # 5. MathJax page (including custom \set, \union, \seq macros)
     page.goto(f"{base_url}section_a/math_page/", wait_until="networkidle")

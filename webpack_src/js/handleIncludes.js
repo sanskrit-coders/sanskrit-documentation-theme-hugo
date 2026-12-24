@@ -519,7 +519,7 @@ async function fillJsInclude(jsInclude) {
     let secondLevelIncludes = [...jsInclude.getElementsByClassName('js_include')]
       .filter(x => x.parentElement && x.parentElement.closest('.js_include') === jsInclude);
     secondLevelIncludes.forEach(function (x) { x.setAttribute("unfilled", ""); });
-    const event = new CustomEvent('jsFill', { detail: "Success" });
+    const event = new CustomEvent('jsFill', { detail: "Success", bubbles: true });
     jsInclude.dispatchEvent(event);
     return jsInclude;
   }).catch(async function (error) {
@@ -530,7 +530,7 @@ async function fillJsInclude(jsInclude) {
     jsInclude.innerHTML = elementToInclude;
 
     console.warn("An error!", error);
-    const event = new CustomEvent('jsFill', { detail: "Failure" });
+    const event = new CustomEvent('jsFill', { detail: "Failure", bubbles: true });
     jsInclude.dispatchEvent(event);
     return jsInclude;
   });
