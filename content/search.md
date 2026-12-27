@@ -7,6 +7,6 @@ title = "🥽🔦"
 <div id="search"></div>
 <script>
   window.addEventListener('load', (event) => {
-      new PagefindUI({ element: "#search", showSubResults: true });
+      new PagefindUI({ element: "#search", showSubResults: true, pageSize: 100 });
   });
 </script>
