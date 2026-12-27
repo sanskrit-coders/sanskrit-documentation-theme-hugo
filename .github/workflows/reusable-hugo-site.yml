@@ -177,7 +177,7 @@ jobs:
           MALLOC_CONF: "narenas:4,dirty_decay_ms:0,muzzy_decay_ms:0"
         run: |
           rm -rf build_github/pagefind
-          PAGEFIND_SAN_URL="https://github.com/sanskrit-coders/pagefind-san/releases/download/v1.6.0-san.1/pagefind_extended-v1.6.0-x86_64-unknown-linux-musl.tar.gz"
+          PAGEFIND_SAN_URL="https://github.com/sanskrit-coders/pagefind-san/releases/download/v1.6.0-san.2/pagefind_extended-v1.6.0-x86_64-unknown-linux-musl.tar.gz"
           PAGEFIND_BIN=""
           if curl -fsSL --retry 3 -o /tmp/pagefind-san.tar.gz "$PAGEFIND_SAN_URL"; then
             tar -xzf /tmp/pagefind-san.tar.gz -C /tmp
