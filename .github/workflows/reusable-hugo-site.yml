@@ -168,15 +168,31 @@ jobs:
       - name: Build pagefind search index
         id: build_index
         if: ${{ inputs.pagefind && steps.deploy.conclusion == 'success' }}
-        # Bound rayon threads and jemalloc arena/decay retention to cut peak RSS,
-        # and give pagefind highest OOM score so Runner.Worker is never starved.
+        # Use pagefind-san (parallel gzip, Roman-only diacritic normalization,
+        # bounded batch memory) when available; fall back to npx pagefind@1.6.0
+        # with RAYON_NUM_THREADS=2 if download fails. Give pagefind highest OOM
+        # score so Runner.Worker is never starved.
         env:
-          RAYON_NUM_THREADS: "2"
-          _RJEM_MALLOC_CONF: "narenas:2,dirty_decay_ms:0,muzzy_decay_ms:0"
-          MALLOC_CONF: "narenas:2,dirty_decay_ms:0,muzzy_decay_ms:0"
+          _RJEM_MALLOC_CONF: "narenas:4,dirty_decay_ms:0,muzzy_decay_ms:0"
+          MALLOC_CONF: "narenas:4,dirty_decay_ms:0,muzzy_decay_ms:0"
         run: |
           rm -rf build_github/pagefind
-          CMD=(npx --yes pagefind@1.6.0 --site build_github --output-path build_github/pagefind)
+          PAGEFIND_SAN_URL="https://github.com/sanskrit-coders/pagefind-san/releases/download/v1.6.0-san.1/pagefind_extended-v1.6.0-x86_64-unknown-linux-musl.tar.gz"
+          PAGEFIND_BIN=""
+          if curl -fsSL --retry 3 -o /tmp/pagefind-san.tar.gz "$PAGEFIND_SAN_URL"; then
+            tar -xzf /tmp/pagefind-san.tar.gz -C /tmp
+            chmod +x /tmp/pagefind_extended
+            PAGEFIND_BIN=/tmp/pagefind_extended
+            export RAYON_NUM_THREADS=4
+          else
+            echo "WARNING: could not fetch pagefind-san release; falling back to npx pagefind@1.6.0"
+            export RAYON_NUM_THREADS=2
+          fi
+          if [ -n "$PAGEFIND_BIN" ]; then
+            CMD=("$PAGEFIND_BIN" --site build_github --output-path build_github/pagefind --max-fragments 200)
+          else
+            CMD=(npx --yes pagefind@1.6.0 --site build_github --output-path build_github/pagefind --max-fragments 200)
+          fi
           if command -v choom >/dev/null 2>&1 && choom -n +1000 -- true 2>/dev/null; then
             CMD=(choom -n +1000 -- "${CMD[@]}")
           fi

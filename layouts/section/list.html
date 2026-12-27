@@ -8,7 +8,7 @@
 <main>
     {{partial "default-content" .}}
     {{ $home := .Site.Home }}
-    <div class="css-treeview box">
+    <div class="css-treeview box" data-pagefind-ignore="all">
         {{ template "section-tree-nav" .CurrentSection }}
     </div>
 </main>
