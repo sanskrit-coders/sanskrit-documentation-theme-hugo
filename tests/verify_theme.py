@@ -284,7 +284,13 @@ def run_fixture_functional_tests(playwright, base_url):
     )
     post_text = page.locator("#post_content").inner_text()
     assert "संस्कृतम्" in post_text and "Sample Included Markdown" in post_text
-    print("[PASS] HTML and Markdown (.md) js_include chunks rendered")
+    assert page.locator("span.d-flex details.headingDetail").count() == 0, (
+        "headingDetail must not wrap .section-nav buttons inside js_include title row"
+    )
+    assert page.locator(".js_include > details.headingDetail").count() == 2, (
+        "headingDetail must wrap the included body below js_include title row"
+    )
+    print("[PASS] HTML and Markdown (.md) js_include chunks rendered (headingDetail wraps body, not section-nav)")
 
     # 4b. detailsPattern, detailContentPattern, fieldNames, metadataDetailName="false", and 2nd-order include ordering
     page.goto(f"{base_url}section_a/details_include_page/", wait_until="networkidle")

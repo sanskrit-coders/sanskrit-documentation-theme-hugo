@@ -334,13 +334,56 @@ export function collapsibleSections() {
         return;
     }
     const root = document.querySelector("main") || document;
+
+    function getHeadingLevel(node) {
+        if (!node || node.nodeType !== 1) return null;
+        if (/^H[1-6]$/.test(node.tagName)) {
+            return parseInt(node.tagName.charAt(1), 10);
+        }
+        if (node.tagName === "SPAN" && node.classList.contains("d-flex")) {
+            const childH = node.querySelector(":scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6");
+            if (childH) return parseInt(childH.tagName.charAt(1), 10);
+        }
+        return null;
+    }
+
+    function getSectionAnchor(headingEl) {
+        const p = headingEl.parentElement;
+        if (p && p.tagName === "SPAN" && p.classList.contains("d-flex") && p.querySelector(":scope > .section-nav")) {
+            return p;
+        }
+        return headingEl;
+    }
+
     for (let level = 2; level < 7; level++) {
         let levelHs = Array.from(root.querySelectorAll(`h${level}`));
         levelHs = levelHs.filter(h2 => !h2.closest('summary'));
 
-        for (let i = 0; i < levelHs.length - 1; i++) {
+        for (let i = 0; i < levelHs.length; i++) {
             const currentH = levelHs[i];
             if (currentH.hasAttribute("hasDetail")) {
+                continue;
+            }
+
+            const anchorEl = getSectionAnchor(currentH);
+            let currentNode = anchorEl.nextSibling;
+
+            function isHigherHeading(node) {
+                const hLevel = getHeadingLevel(node);
+                return hLevel !== null && hLevel <= level;
+            }
+
+            const nodesToWrap = [];
+            while (currentNode && !isHigherHeading(currentNode)) {
+                nodesToWrap.push(currentNode);
+                currentNode = currentNode.nextSibling;
+            }
+
+            const hasContent = nodesToWrap.some(
+                n => n.nodeType === 1 || (n.nodeType === 3 && n.textContent.trim() !== "")
+            );
+            if (!hasContent) {
+                currentH.setAttribute("hasDetail", "true");
                 continue;
             }
 
@@ -352,22 +395,12 @@ export function collapsibleSections() {
             summary.textContent = "🦅🦍…🐒🐍";
             details.appendChild(summary);
 
-            // Collect all nodes between startH and next higher/equal heading
-            let currentNode = currentH.nextSibling;
-
-            function isHigherHeading(node) {
-                return node && node.nodeName.toLowerCase().startsWith("h") && parseInt(node.nodeName.charAt(1)) <= level;
+            for (const node of nodesToWrap) {
+                details.appendChild(node);
             }
 
-            while (currentNode && !isHigherHeading(currentNode)) {
-                let nextNode = currentNode.nextSibling;
-                // Append _after_ finding nextSibling!
-                details.appendChild(currentNode);
-                currentNode = nextNode;
-            }
-
-            let parent = currentH.parentNode;
-            const nextElem = currentH.nextElementSibling;
+            const parent = anchorEl.parentNode;
+            const nextElem = anchorEl.nextElementSibling;
             if (nextElem) {
                 parent.insertBefore(details, nextElem);
             } else {
