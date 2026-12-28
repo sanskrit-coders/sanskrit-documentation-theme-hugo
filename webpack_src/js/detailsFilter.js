@@ -48,6 +48,16 @@ function getDirectSummary(detailsEl) {
   return null;
 }
 
+function getSummaryCleanText(summaryEl) {
+  if (!summaryEl) return "";
+  if (!summaryEl.querySelector(".section-nav")) {
+    return cleanSummaryText(summaryEl.textContent);
+  }
+  const clone = summaryEl.cloneNode(true);
+  clone.querySelectorAll(".section-nav").forEach(el => el.remove());
+  return cleanSummaryText(clone.textContent);
+}
+
 function getIncludeDisplayTitle(incEl) {
   const firstChild = incEl.firstElementChild;
   if (firstChild && firstChild.tagName === "SPAN") {
@@ -63,7 +73,7 @@ export function snapshotRawLabels(node) {
   if (!node || typeof node.querySelectorAll !== "function") return;
   node.querySelectorAll("details > summary").forEach(summary => {
     if (!summary.dataset[RAW_SUMMARY_KEY]) {
-      const cleaned = cleanSummaryText(summary.textContent);
+      const cleaned = getSummaryCleanText(summary);
       if (cleaned && !cleaned.startsWith("🦅🦍…🐒🐍")) {
         summary.dataset[RAW_SUMMARY_KEY] = cleaned;
       }
@@ -90,7 +100,7 @@ function hasMatchingChildDetailsTitle(incEl, cleanedTitle) {
   for (const child of incEl.children) {
     if (child.tagName === "DETAILS") {
       const sum = getDirectSummary(child);
-      const sumText = cleanSummaryText(sum ? (sum.dataset[RAW_SUMMARY_KEY] || sum.textContent) : "");
+      const sumText = sum ? (sum.dataset[RAW_SUMMARY_KEY] || getSummaryCleanText(sum)) : "";
       if (sumText === cleanedTitle) {
         return true;
       }
@@ -116,10 +126,10 @@ export function collectFilterItems(rootEl) {
           continue;
         }
         const summaryEl = getDirectSummary(child);
-        const rawTitle = cleanSummaryText(
-          summaryEl ? (summaryEl.dataset[RAW_SUMMARY_KEY] || summaryEl.textContent) : ""
-        );
-        const displayTitle = cleanSummaryText(summaryEl ? summaryEl.textContent : "");
+        const rawTitle = summaryEl
+          ? (summaryEl.dataset[RAW_SUMMARY_KEY] || getSummaryCleanText(summaryEl))
+          : "";
+        const displayTitle = getSummaryCleanText(summaryEl);
         if (!rawTitle || rawTitle === "Footnotes" || rawTitle.startsWith("🦅🦍…🐒🐍")) {
           continue;
         }

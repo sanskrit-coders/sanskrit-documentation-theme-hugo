@@ -145,3 +145,9 @@ details.highlight  > *:not(summary) {
 .sd-filter-expand-label {
   cursor: pointer;
 }
+details.included-post-content > summary > span.d-flex {
+  display: inline-flex !important;
+  width: calc(100% - 1.5rem);
+  vertical-align: middle;
+  align-items: center;
+}

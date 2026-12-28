@@ -452,7 +452,7 @@ async function processAjaxResponseHtml(responseHtml, jsInclude) {
   let popoutLink = `<a class='btn btn-secondary' href='${includedPageRelativeUrl}'><i class="fas fa-external-link-square-alt"></i></a>`;
   var titleRowHtml = `<span class='d-flex justify-content-between' style="white-space: pre-wrap;"> ${titleHtml}<div class="section-nav row noPrint">${popoutLink}${editLinkHtml}</div></span>`;
 
-  if (collapseStyle == "") {
+  if (collapseStyle == "" || (addTitle && addTitle != "false")) {
     contentHtml = `<details ${collapseStyle} class='included-post-content' id="${content_div_id}"><summary>${titleRowHtml}</summary>\n\n${contentInnerHtml}</details>`;
   } else {
     contentHtml = `${titleRowHtml}\n\n${contentInnerHtml}`;
@@ -556,10 +556,13 @@ function addPlaceholderDetail(jsInclude) {
     titleHtml = addTitle != "plain" ? `<h1 id='${cleanId(title)}'>${title}</h1>` : `<span>${title}</span>`;
   }
   let titleRowHtml = `<span class='d-flex justify-content-between' style="white-space: pre-wrap;"> ${titleHtml}<div class="section-nav row noPrint">${popoutLink}</div></span>`;
-  if (getCollapseStyle(jsInclude) == "") {
+  const collapseStyle = getCollapseStyle(jsInclude);
+  if (collapseStyle == "" || (addTitle && addTitle != "false")) {
     let content_div_id = `included_content_${cleanId(includedPageRelativeUrl)}`;
-    jsInclude.innerHTML = `<details class='included-post-content' id="${content_div_id}"><summary>${titleRowHtml}</summary>\n\n<details class='included-post-content'><summary>🦅🦍…🐒🐍<span>${title}</span></summary>\n\n"...{Loading}..."</details></details>`;
-    jsInclude.firstChild.addEventListener("toggle", detailsJsIncludeLoader);
+    jsInclude.innerHTML = `<details ${collapseStyle} class='included-post-content' id="${content_div_id}"><summary>${titleRowHtml}</summary>\n\n<details class='included-post-content'><summary>🦅🦍…🐒🐍<span>${title}</span></summary>\n\n"...{Loading}..."</details></details>`;
+    if (collapseStyle == "") {
+      jsInclude.firstChild.addEventListener("toggle", detailsJsIncludeLoader);
+    }
   } else {
     jsInclude.innerHTML = `${titleRowHtml}\n\n<details class='included-post-content'><summary>🦅🦍…🐒🐍<span>${title}</span></summary>\n\n"...{Loading}..."</details>`;
   }
