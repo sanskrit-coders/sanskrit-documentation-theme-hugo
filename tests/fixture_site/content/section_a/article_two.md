@@ -1,5 +1,5 @@
 +++
-title = "Article Two"
+title = "द्वितीयः (Article Two)"
 unicode_script = "devanagari"
 +++
 

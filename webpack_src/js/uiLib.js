@@ -289,16 +289,25 @@ export async function onDocumentReadyTasks() {
 
     // Load site index concurrently so page content, TOC, includes and sdThemeDone
     // don't block on fetching/building the site-wide directory tree.
-    const treeReadyPromise = dirTree.populateTree().then(() => {
+    const treeReadyPromise = dirTree.populateTree().then(async () => {
         if (deferTopnav) {
             sidebar.insertNavItems("top-bar-right-custom", sidebarsData[pageVars.topnavId]);
+            await transliteration.transliterate(document.getElementById("top-bar-right-custom"));
         }
         if (deferFooternav) {
             sidebar.insertNavItems("footer-bar-right-custom", sidebarsData[pageVars.footernavId]);
+            await transliteration.transliterate(document.getElementById("footer-bar-right-custom"));
         }
         sidebar.insertSidebarItems();
         sidebar.setupSidebarToggle();
         setPageNavigation();
+        await Promise.all([
+            transliteration.transliterate(document.getElementById("sidebarBody")),
+            transliteration.transliterate(document.getElementById("previousPage")),
+            transliteration.transliterate(document.getElementById("nextPage")),
+            transliteration.transliterate(document.getElementById("previousPageFoot")),
+            transliteration.transliterate(document.getElementById("nextPageFoot")),
+        ]);
     });
 
     await prepareContentWithoutIncludes();

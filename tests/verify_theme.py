@@ -275,12 +275,17 @@ def run_fixture_functional_tests(playwright, base_url):
     assert page.locator(".inline_comment[hidden]").count() == 1
     page.goto(f"{base_url}section_a/article_one/?transliterationTarget=iast", wait_until="networkidle")
     page.wait_for_function("() => document.body.textContent.includes('saṃskṛtam')")
+    page.wait_for_function("() => document.getElementById('sidebarBody')?.textContent.includes('dvitīyaḥ')")
     assert "prathamaḥ" in page.title(), f"Expected transliterated document.title, got: {page.title()}"
+    assert "dvitīyaḥ" in page.locator("#sidebarBody").inner_text(), "Expected transliterated sidebar"
     og_title = page.locator("meta[property='og:title']").get_attribute("content")
     og_desc = page.locator("meta[property='og:description']").get_attribute("content")
     assert og_title and "prathamaḥ" in og_title, f"Expected transliterated og:title, got: {og_title}"
     assert og_desc and "saṃskṛta-vivaraṇam" in og_desc, f"Expected transliterated og:description, got: {og_desc}"
-    print("[PASS] Hidden inline comments & lazy transliteration (devanagari -> iast, incl. title & meta)")
+    page.goto(f"{base_url}section_a/sheet_page/?transliterationTarget=iast", wait_until="networkidle")
+    page.wait_for_function("() => document.getElementById('nextPage')?.textContent.includes('dvitīyaḥ')")
+    assert "dvitīyaḥ" in page.locator("#nextPageFoot").inner_text(), "Expected transliterated nextPageFoot"
+    print("[PASS] Hidden inline comments & lazy transliteration (devanagari -> iast, incl. title, meta, sidebar, nav)")
 
     # 4. HTML + Markdown js_include lazy chunks
     page.goto(f"{base_url}section_a/article_two/", wait_until="networkidle")

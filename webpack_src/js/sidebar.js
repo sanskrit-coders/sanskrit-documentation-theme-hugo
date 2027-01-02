@@ -1,5 +1,6 @@
 import urljoin from 'url-join';
 import * as dirTree from "./dirTree";
+import * as transliteration from "./transliteration";
 
 const titleCollator = new Intl.Collator();
 let sidebarToggleBound = false;
@@ -232,6 +233,7 @@ function attachLazySidebarExpansion(sidebarBody) {
         const ul = details.querySelector(":scope > ul");
         if (ul) {
             ul.innerHTML = getHtmlForRecdirProperty({ url: `recdir:/${recdirPath}` });
+            transliteration.transliterate(ul);
         }
     }, true);
 }
