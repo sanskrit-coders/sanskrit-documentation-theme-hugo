@@ -57,6 +57,73 @@ function wordPairsToText(wordPairs) {
   }).join(" ");
 }
 
+const TRANSLITERATABLE_META_NAMES = new Set([
+  "description",
+  "keywords",
+  "author",
+  "title",
+  "twitter:title",
+  "twitter:description",
+]);
+const TRANSLITERATABLE_META_PROPERTIES = new Set([
+  "og:title",
+  "og:description",
+  "og:site_name",
+  "article:section",
+  "article:tag",
+]);
+const TRANSLITERATABLE_META_ITEMPROPS = new Set([
+  "name",
+  "description",
+]);
+
+function transliterateString(Sanscript, text, transliterationSource) {
+  if (!text) return text;
+  if (transliterationTarget in Sanscript.schemes) {
+    if (transliterationTargetAlt == LIPI_DEFAULT) {
+      return Sanscript.t(text, transliterationSource, transliterationTarget);
+    }
+    if (transliterationTargetAlt in Sanscript.schemes) {
+      let wordPairs = Sanscript.transliterateWordwise(text, transliterationSource, transliterationTargetAlt).map(function (pair) {
+        return [Sanscript.t(pair[0], transliterationSource, transliterationTarget), pair[1]];
+      });
+      return wordPairsToText(wordPairs);
+    }
+  } else if (transliterationTarget == LIPI_DEFAULT && transliterationTargetAlt in Sanscript.schemes) {
+    let wordPairs = Sanscript.transliterateWordwise(text, transliterationSource, transliterationTargetAlt);
+    return wordPairsToText(wordPairs);
+  }
+  return text;
+}
+
+function transliterateHead(Sanscript, transliterationSource) {
+  if (typeof document === "undefined" || !document.head) return;
+  if (document.documentElement && document.documentElement.hasAttribute("data-sd-head-transliterated")) {
+    return;
+  }
+  if (document.documentElement) {
+    document.documentElement.setAttribute("data-sd-head-transliterated", "1");
+  }
+  if (document.title) {
+    document.title = transliterateString(Sanscript, document.title, transliterationSource);
+  }
+  document.head.querySelectorAll("meta[content]").forEach(function (meta) {
+    const name = (meta.getAttribute("name") || "").toLowerCase();
+    const prop = (meta.getAttribute("property") || "").toLowerCase();
+    const itemprop = (meta.getAttribute("itemprop") || "").toLowerCase();
+    if (
+      TRANSLITERATABLE_META_NAMES.has(name) ||
+      TRANSLITERATABLE_META_PROPERTIES.has(prop) ||
+      TRANSLITERATABLE_META_ITEMPROPS.has(itemprop)
+    ) {
+      const content = meta.getAttribute("content");
+      if (content) {
+        meta.setAttribute("content", transliterateString(Sanscript, content, transliterationSource));
+      }
+    }
+  });
+}
+
 export async function transliterate(node) {
   loadLipi();
 
@@ -69,29 +136,25 @@ export async function transliterate(node) {
   
   if (!(transliterationSource in Sanscript.schemes)) {
     console.error("Some unsupported scheme! Not transliterating! Check!", transliterationSource);
+    return;
+  }
+  if (transliterationTarget && transliterationTarget != LIPI_DEFAULT && !(transliterationTarget in Sanscript.schemes)) {
+    console.error("Some unsupported scheme! Not transliterating! Check!", transliterationTarget);
+    return;
+  }
+  if (transliterationTargetAlt && transliterationTargetAlt != LIPI_DEFAULT && !(transliterationTargetAlt in Sanscript.schemes)) {
+    console.error("Some unsupported scheme! Not transliterating! Check!", transliterationTargetAlt);
+    return;
+  }
+
+  if (typeof document !== "undefined" && node === document.body) {
+    transliterateHead(Sanscript, transliterationSource);
   }
   
   var textNodes = utils.textNodesUnder(node);
   textNodes.forEach(function (textNode) {
     if (textNode.parentNode && textNode.parentNode.nodeName.toLowerCase() != "option") {
-      if (transliterationTarget in Sanscript.schemes) {
-        if (transliterationTargetAlt == LIPI_DEFAULT) {
-          textNode.textContent = Sanscript.t(textNode.textContent, transliterationSource, transliterationTarget);
-        } else if (transliterationTargetAlt in Sanscript.schemes) {
-          let wordPairs = Sanscript.transliterateWordwise(textNode.textContent, transliterationSource, transliterationTargetAlt).map(function (pair) {
-            return [Sanscript.t(pair[0], transliterationSource, transliterationTarget), pair[1]];
-          });
-          textNode.textContent = wordPairsToText(wordPairs);
-        } else {
-          console.error("Some unsupported scheme! Not transliterating! Check!", transliterationTargetAlt);
-        }
-      } else if (transliterationTarget == LIPI_DEFAULT && transliterationTargetAlt in Sanscript.schemes) {
-        let wordPairs = Sanscript.transliterateWordwise(textNode.textContent, transliterationSource, transliterationTargetAlt);
-        textNode.textContent = wordPairsToText(wordPairs);
-      }
-      else {
-        console.error("Some unsupported scheme! Not transliterating! Check!", transliterationTarget, transliterationTargetAlt);
-      }
+      textNode.textContent = transliterateString(Sanscript, textNode.textContent, transliterationSource);
     }
   });
 }

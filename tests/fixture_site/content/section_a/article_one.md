@@ -1,5 +1,6 @@
 +++
-title = "Article One"
+title = "Article One (प्रथमः)"
+description = "संस्कृत-विवरणम्"
 unicode_script = "devanagari"
 +++
 
