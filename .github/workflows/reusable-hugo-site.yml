@@ -14,7 +14,7 @@ on:
       hugo_args:
         description: "Extra arguments passed to hugo (e.g. '--minify')"
         type: string
-        default: ""
+        default: "--minify"
       hugo_version:
         description: "Hugo version to install"
         type: string
